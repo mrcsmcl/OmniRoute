@@ -732,7 +732,11 @@ async function syncClaudeExtraUsageStateIfNeeded(
   };
 }
 
-const AUTO_MANAGED_ARGON_EXCLUSION_PATTERNS = ["gemini-4*", "*argon*"] as const;
+// Only Argon itself. "gemini-4*" also matched Neon, Carbon and Hydrogen, which Google AI Pro
+// serves without the Argon weekly group, so a Pro account lost the whole Gemini 4 family.
+const AUTO_MANAGED_ARGON_EXCLUSION_PATTERNS = ["*argon*"] as const;
+// Written by earlier versions; stripped on the next quota sync so those accounts get Gemini 4 back.
+const LEGACY_ARGON_EXCLUSION_PATTERNS = new Set<string>(["gemini-4*"]);
 
 /** Ineligible: flag the account and append the auto-managed Argon exclusions (keeps operator ones). */
 function markArgonIneligible(
@@ -745,9 +749,14 @@ function markArgonIneligible(
     changed = true;
   }
 
-  const existing = Array.isArray(psd.excludedModels)
+  const stored = Array.isArray(psd.excludedModels)
     ? psd.excludedModels.filter((m): m is string => typeof m === "string")
     : [];
+  const existing = stored.filter((m) => !LEGACY_ARGON_EXCLUSION_PATTERNS.has(m));
+  if (existing.length !== stored.length) {
+    nextPsd.excludedModels = existing;
+    changed = true;
+  }
   const missing = AUTO_MANAGED_ARGON_EXCLUSION_PATTERNS.filter(
     (pattern) => !existing.includes(pattern)
   );
@@ -770,7 +779,10 @@ function markArgonEligible(
   }
 
   if (!Array.isArray(psd.excludedModels)) return changed;
-  const autoSet = new Set<string>(AUTO_MANAGED_ARGON_EXCLUSION_PATTERNS);
+  const autoSet = new Set<string>([
+    ...AUTO_MANAGED_ARGON_EXCLUSION_PATTERNS,
+    ...LEGACY_ARGON_EXCLUSION_PATTERNS,
+  ]);
   const filtered = psd.excludedModels.filter((m) => typeof m !== "string" || !autoSet.has(m));
   if (filtered.length !== psd.excludedModels.length) {
     nextPsd.excludedModels = filtered;

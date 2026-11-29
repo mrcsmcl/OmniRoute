@@ -32,7 +32,7 @@ test("applyAntigravityArgonEligibilityToPsd: when hasArgon is false on empty psd
 
   assert.equal(result.changed, true);
   assert.equal(result.nextPsd.hasArgon, false);
-  assert.deepEqual(result.nextPsd.excludedModels, ["gemini-4*", "*argon*"]);
+  assert.deepEqual(result.nextPsd.excludedModels, ["*argon*"]);
 });
 
 test("applyAntigravityArgonEligibilityToPsd: when hasArgon is false preserves existing operator exclusions", () => {
@@ -46,7 +46,6 @@ test("applyAntigravityArgonEligibilityToPsd: when hasArgon is false preserves ex
   assert.deepEqual(result.nextPsd.excludedModels, [
     "claude-3-haiku*",
     "gpt-4*",
-    "gemini-4*",
     "*argon*",
   ]);
 });
@@ -54,13 +53,26 @@ test("applyAntigravityArgonEligibilityToPsd: when hasArgon is false preserves ex
 test("applyAntigravityArgonEligibilityToPsd: when hasArgon is false is idempotent", () => {
   const psd = {
     hasArgon: false,
-    excludedModels: ["claude-3-haiku*", "gemini-4*", "*argon*"],
+    excludedModels: ["claude-3-haiku*", "*argon*"],
   };
   const result = applyAntigravityArgonEligibilityToPsd(psd, false);
 
   assert.equal(result.changed, false);
   assert.equal(result.nextPsd.hasArgon, false);
-  assert.deepEqual(result.nextPsd.excludedModels, ["claude-3-haiku*", "gemini-4*", "*argon*"]);
+  assert.deepEqual(result.nextPsd.excludedModels, ["claude-3-haiku*", "*argon*"]);
+});
+
+test("applyAntigravityArgonEligibilityToPsd: when hasArgon is false strips the legacy gemini-4* exclusion", () => {
+  // Earlier versions excluded "gemini-4*", which also hid Neon, Carbon and Hydrogen.
+  const psd = {
+    hasArgon: false,
+    excludedModels: ["claude-3-haiku*", "gemini-4*", "*argon*"],
+  };
+  const result = applyAntigravityArgonEligibilityToPsd(psd, false);
+
+  assert.equal(result.changed, true);
+  assert.equal(result.nextPsd.hasArgon, false);
+  assert.deepEqual(result.nextPsd.excludedModels, ["claude-3-haiku*", "*argon*"]);
 });
 
 test("applyAntigravityArgonEligibilityToPsd: when hasArgon is true strips auto-managed patterns", () => {
@@ -132,6 +144,9 @@ test("isModelExcludedByConnection: integrates correctly with applyAntigravityArg
   );
 
   assert.equal(isModelExcludedByConnection("gemini-3.8-flash", ineligiblePsd), false);
+  for (const model of ["gemini-4-neon-high", "gemini-4-carbon-medium", "gemini-4-hydrogen-xhigh", "agy/gemini-4-hydrogen-sonar"]) {
+    assert.equal(isModelExcludedByConnection(model, ineligiblePsd), false, model);
+  }
   assert.equal(isModelExcludedByConnection("gemini-2.5-pro", ineligiblePsd), false);
 
   assert.equal(isModelExcludedByConnection("claude-3-haiku-20240307", ineligiblePsd), true);
