@@ -70,6 +70,7 @@ import {
   sanitizeUsageQuotasForProvider,
 } from "./providerLimits/quotaNormalize";
 import { getCachedLiveModelIds, refreshLiveModelIds } from "./providerLimits/liveModelIds";
+import { resyncKiroCatalogOnPlanChange } from "./providerLimits/kiroPlanResync";
 import { normalizeExcludedModelPatterns } from "@/domain/connectionModelRules";
 import { hasArgonDecision, resolveArgonEligibility } from "./providerLimits/argonOverride";
 import { syncInChunksWithSpacing } from "./providerLimits/chunkedSpacingSync";
@@ -1337,6 +1338,7 @@ export async function fetchAndPersistProviderLimits(
       ...(cache.billing ? { billing: cache.billing } : {}),
     };
     setProviderLimitsCache(connectionId, cache);
+    resyncKiroCatalogOnPlanChange(connection.provider, connectionId, previous?.plan, cache.plan);
     if (connection.provider === "codex") {
       const current = getProviderLimitsCache(connectionId) ?? cache;
       return {
