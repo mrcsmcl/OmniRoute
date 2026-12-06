@@ -23,6 +23,7 @@
  * never breaks when the account is offline / unauthenticated / token-expired.
  */
 
+import { fixedKiroProfileArn } from "./kiroFixedProfile.ts";
 import { createHash } from "node:crypto";
 
 /**
@@ -366,7 +367,11 @@ export async function fetchKiroAvailableModels(
 
   const region = resolveKiroRegion(providerSpecificData);
   const endpoints = buildKiroModelsEndpoints(region);
-  const profileArn = toNonEmptyString(asRecord(providerSpecificData).profileArn);
+  // Builder ID and GitHub/Google logins have no profile of their own: pass 2 uses the Kiro IDE's
+  // fixed profile for them (kiroFixedProfile.ts).
+  const profileArn =
+    toNonEmptyString(asRecord(providerSpecificData).profileArn) ??
+    fixedKiroProfileArn(providerSpecificData);
   // The first attempt that produced no model explains the fallback.
   let failure: DiscoveryFailure | undefined;
 
